@@ -46,6 +46,6 @@ fn labeled_derive_reproduces_sk_rm() {
         )
         .unwrap();
 
-        assert_eq!(seed, v.sk_rm, "kem_id {:#06x}", v.kem_id);
+        assert_eq!(*seed, v.sk_rm, "kem_id {:#06x}", v.kem_id);
     }
 }
