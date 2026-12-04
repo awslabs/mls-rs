@@ -178,17 +178,15 @@ where
     ) -> Result<(HpkeSecretKey, HpkePublicKey), Error> {
         let suite_id = [b"KEM" as &[u8], &self.kem_id.to_be_bytes()].concat();
 
-        let seed = Zeroizing::new(
-            labeled_derive(
-                &self.prg,
-                &suite_id,
-                ikm,
-                b"DeriveKeyPair",
-                b"",
-                NSEED as u16,
-            )
-            .map_err(|e| Error::KdfError(e.into_any_error()))?,
-        );
+        let seed = labeled_derive(
+            &self.prg,
+            &suite_id,
+            ikm,
+            b"DeriveKeyPair",
+            b"",
+            NSEED as u16,
+        )
+        .map_err(|e| Error::KdfError(e.into_any_error()))?;
 
         self.key_pair_from_seed(seed).await
     }

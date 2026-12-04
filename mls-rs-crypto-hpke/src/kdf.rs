@@ -7,6 +7,7 @@ use mls_rs_crypto_traits::{KdfType, VariableLengthHash};
 
 use alloc::vec::Vec;
 use core::fmt::{self, Debug};
+use zeroize::Zeroizing;
 
 #[derive(Clone, Eq, PartialEq)]
 pub(crate) struct HpkeKdf<K: KdfType> {
@@ -107,22 +108,25 @@ pub fn labeled_derive<D: VariableLengthHash>(
     label: &[u8],
     context: &[u8],
     len: u16,
-) -> Result<Vec<u8>, LabeledDeriveError> {
+) -> Result<Zeroizing<Vec<u8>>, LabeledDeriveError> {
     let label_len = u16::try_from(label.len()).map_err(|_| LabeledDeriveError::LabelTooLong)?;
 
-    let labeled_ikm = [
-        ikm,
-        b"HPKE-v1",
-        suite_id,
-        &label_len.to_be_bytes(),
-        label,
-        &len.to_be_bytes(),
-        context,
-    ]
-    .concat();
+    let labeled_ikm = Zeroizing::new(
+        [
+            ikm,
+            b"HPKE-v1",
+            suite_id,
+            &label_len.to_be_bytes(),
+            label,
+            &len.to_be_bytes(),
+            context,
+        ]
+        .concat(),
+    );
 
     derive
         .hash(&labeled_ikm, len.into())
+        .map(Zeroizing::new)
         .map_err(|e| LabeledDeriveError::DeriveError(e.into_any_error()))
 }
 
@@ -153,7 +157,7 @@ mod tests {
 
         let out =
             labeled_derive(&xof, b"KEM\x00\x41", b"ikm", b"DeriveKeyPair", b"ctx", 64).unwrap();
-        assert_eq!(out, vec![0xaa; 64]);
+        assert_eq!(*out, vec![0xaa; 64]);
     }
 
     #[test]
