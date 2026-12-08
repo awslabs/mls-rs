@@ -1,22 +1,21 @@
 use std::ptr::null_mut;
 
 use crate::aws_lc_sys_impl::{
-    EVP_PKEY_CTX_free, EVP_PKEY_CTX_kem_set_params, EVP_PKEY_CTX_new, EVP_PKEY_CTX_new_id,
-    EVP_PKEY_decapsulate, EVP_PKEY_free, EVP_PKEY_get_raw_private_key, EVP_PKEY_get_raw_public_key,
-    EVP_PKEY_kem_new_raw_secret_key, EVP_PKEY_keygen_deterministic, EVP_PKEY_keygen_init, EVP_PKEY,
-    EVP_PKEY_KEM,
+    EVP_PKEY_CTX_free, EVP_PKEY_CTX_kem_set_params, EVP_PKEY_CTX_new_id, EVP_PKEY_free,
+    EVP_PKEY_get_raw_private_key, EVP_PKEY_get_raw_public_key, EVP_PKEY_keygen_deterministic,
+    EVP_PKEY_keygen_init, EVP_PKEY, EVP_PKEY_KEM,
 };
 
 use aws_lc_rs::{
     error::Unspecified,
-    kem::{Algorithm, AlgorithmIdentifier, EncapsulationKey},
+    kem::{Algorithm, AlgorithmIdentifier, DecapsulationKey, EncapsulationKey},
 };
 
 use mls_rs_core::crypto::{CipherSuite, HpkePublicKey, HpkeSecretKey};
 use mls_rs_crypto_hpke::kem_combiner::FixedLengthKemType;
 use mls_rs_crypto_traits::{KdfType, KemResult, KemType};
 
-use crate::{check_non_null, kdf::AwsLcHkdf, AwsLcCryptoError};
+use crate::{kdf::AwsLcHkdf, AwsLcCryptoError};
 
 #[derive(Clone)]
 pub struct MlKemKem {
@@ -97,36 +96,10 @@ impl KemType for MlKemKem {
         secret_key: &HpkeSecretKey,
         _local_public: &HpkePublicKey,
     ) -> Result<Vec<u8>, Self::Error> {
-        let nid = self.ml_kem.algorithm().id().nid();
-        let len = self.secret_key_size();
-        let mut shared_secret = vec![0u8; 32];
+        let shared_secret =
+            DecapsulationKey::new(self.ml_kem.algorithm(), secret_key)?.decapsulate(enc.into())?;
 
-        let res = unsafe {
-            let pkey = check_non_null(EVP_PKEY_kem_new_raw_secret_key(
-                nid,
-                secret_key.as_ptr(),
-                len,
-            ))?;
-
-            let ctx = EVP_PKEY_CTX_new(pkey, null_mut());
-
-            let res = EVP_PKEY_decapsulate(
-                ctx,
-                shared_secret.as_mut_ptr(),
-                &mut 32,
-                enc.as_ptr() as *mut u8,
-                enc.len(),
-            );
-
-            EVP_PKEY_CTX_free(ctx);
-            EVP_PKEY_free(pkey);
-
-            res
-        };
-
-        (res == 1)
-            .then_some(shared_secret)
-            .ok_or(Unspecified.into())
+        Ok(shared_secret.as_ref().to_vec())
     }
 
     async fn generate_deterministic(
