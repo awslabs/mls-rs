@@ -13,7 +13,7 @@ use crate::{
         X509_REQ_new, X509_REQ_set_pubkey, X509_REQ_set_subject_name, X509_REQ_set_version,
         X509_REQ_sign, EVP_MD, X509_REQ,
     },
-    ec::EvpPkey,
+    ecdsa::EvpPkey,
 };
 use mls_rs_core::crypto::SignatureSecretKey;
 use mls_rs_crypto_traits::Curve;

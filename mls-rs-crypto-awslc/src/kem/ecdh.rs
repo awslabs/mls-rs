@@ -1,16 +1,14 @@
-use std::os::raw::c_void;
+use std::ops::Deref;
 
-use crate::aws_lc_sys_impl::{
-    ECDH_compute_key, X25519_keypair, X25519_public_from_private, X25519,
+use aws_lc_rs::{
+    agreement::{self, agree, Algorithm, ParsedPublicKey, PrivateKey, UnparsedPublicKey},
+    encoding::{AsBigEndian, Curve25519SeedBin, EcPrivateKeyBin},
 };
-use aws_lc_rs::error::Unspecified;
 use mls_rs_core::crypto::{CipherSuite, HpkePublicKey, HpkeSecretKey};
 use mls_rs_crypto_traits::{Curve, SamplingMethod};
+use zeroize::Zeroizing;
 
-use crate::{
-    ec::{ec_generate, ec_public_key, EcPrivateKey, EcPublicKey, SUPPORTED_NIST_CURVES},
-    AwsLcCryptoError,
-};
+use crate::{ec::SUPPORTED_NIST_CURVES, AwsLcCryptoError};
 
 #[derive(Clone, Copy)]
 pub struct Ecdh {
@@ -34,6 +32,16 @@ impl Ecdh {
             ..self
         }
     }
+
+    fn algorithm(&self) -> Result<&'static Algorithm, AwsLcCryptoError> {
+        match self.curve {
+            Curve::X25519 => Ok(&agreement::X25519),
+            Curve::P256 => Ok(&agreement::ECDH_P256),
+            Curve::P384 => Ok(&agreement::ECDH_P384),
+            Curve::P521 => Ok(&agreement::ECDH_P521),
+            _ => Err(AwsLcCryptoError::UnsupportedCipherSuite),
+        }
+    }
 }
 
 #[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
@@ -50,31 +58,39 @@ impl mls_rs_crypto_traits::DhType for Ecdh {
         secret_key: &HpkeSecretKey,
         public_key: &HpkePublicKey,
     ) -> Result<Vec<u8>, Self::Error> {
-        if self.curve == Curve::X25519 {
-            x25519(secret_key, public_key)
-        } else {
-            ecdh(self.curve, secret_key, public_key)
-        }
+        check_public_key_size(public_key, self.curve)?;
+        let algo = self.algorithm()?;
+
+        agree(
+            &PrivateKey::from_private_key(algo, &pad_secret_key(secret_key, self.curve)?)?,
+            UnparsedPublicKey::new(algo, public_key),
+            AwsLcCryptoError::CryptoError,
+            |bytes| Ok(bytes.to_vec()),
+        )
     }
 
     async fn generate(&self) -> Result<(HpkeSecretKey, HpkePublicKey), Self::Error> {
-        let (secret, public) = if self.curve == Curve::X25519 {
-            x25519_generate()
-        } else {
-            ec_generate(self.curve)
-        }?;
+        let private_key = PrivateKey::generate(self.algorithm()?)?;
+        let public_key = private_key.compute_public_key()?.as_ref().to_vec();
 
-        Ok((secret.into(), public.into()))
+        let secret_key = if self.curve == Curve::X25519 {
+            be_bytes::<Curve25519SeedBin>(&private_key)?
+        } else {
+            be_bytes::<EcPrivateKeyBin>(&private_key)?
+        };
+
+        Ok((secret_key.into(), public_key.into()))
     }
 
     async fn to_public(&self, secret_key: &HpkeSecretKey) -> Result<HpkePublicKey, Self::Error> {
-        let public = if self.curve == Curve::X25519 {
-            x25519_public_key(secret_key)
-        } else {
-            ec_public_key(self.curve, secret_key)
-        }?;
-
-        Ok(public.into())
+        Ok(PrivateKey::from_private_key(
+            self.algorithm()?,
+            &pad_secret_key(secret_key, self.curve)?,
+        )?
+        .compute_public_key()?
+        .as_ref()
+        .to_vec()
+        .into())
     }
 
     fn bitmask_for_rejection_sampling(&self) -> SamplingMethod {
@@ -86,8 +102,10 @@ impl mls_rs_crypto_traits::DhType for Ecdh {
     }
 
     fn public_key_validate(&self, key: &HpkePublicKey) -> Result<(), Self::Error> {
+        check_public_key_size(key, self.curve)?;
+
         if self.curve != Curve::X25519 {
-            EcPublicKey::from_bytes(key, self.curve)?;
+            ParsedPublicKey::try_from(UnparsedPublicKey::new(self.algorithm()?, key))?;
         }
 
         Ok(())
@@ -98,70 +116,35 @@ impl mls_rs_crypto_traits::DhType for Ecdh {
     }
 }
 
-pub fn ecdh(
-    curve: Curve,
-    secret_key: &HpkeSecretKey,
-    public_key: &HpkePublicKey,
-) -> Result<Vec<u8>, AwsLcCryptoError> {
-    let secret_key = EcPrivateKey::from_bytes(secret_key, curve)?;
-    let public_key = EcPublicKey::from_bytes(public_key, curve)?;
-
-    let mut shared_secret_data = vec![0u8; curve.secret_key_size()];
-
-    let out_len = unsafe {
-        ECDH_compute_key(
-            shared_secret_data.as_mut_ptr() as *mut c_void,
-            shared_secret_data.len(),
-            public_key.inner,
-            secret_key.inner,
-            None,
-        )
-    };
-
-    (out_len as usize == shared_secret_data.len())
-        .then_some(shared_secret_data)
-        .ok_or(Unspecified.into())
+fn be_bytes<T: Deref>(key: &PrivateKey) -> Result<Vec<u8>, AwsLcCryptoError>
+where
+    PrivateKey: AsBigEndian<T>,
+    T::Target: AsRef<[u8]>,
+{
+    Ok(key.as_be_bytes()?.as_ref().to_vec())
 }
 
-pub fn x25519(
-    secret_key: &HpkeSecretKey,
-    public_key: &HpkePublicKey,
-) -> Result<Vec<u8>, AwsLcCryptoError> {
-    let curve = Curve::X25519;
-
-    (secret_key.len() == curve.secret_key_size() && public_key.len() == curve.public_key_size())
+// RFC 9180 §7.1.1: DeserializePublicKey takes exactly Npk bytes (uncompressed
+// point / raw X25519). aws-lc-rs would also accept DER SPKI, which other
+// providers reject.
+fn check_public_key_size(key: &HpkePublicKey, curve: Curve) -> Result<(), AwsLcCryptoError> {
+    (key.len() == curve.public_key_size())
         .then_some(())
+        .ok_or(AwsLcCryptoError::InvalidKeyData)
+}
+
+// Accepts keys stored without leading zeros, as `EcPrivateKey::to_vec` emits;
+// aws-lc-rs requires exactly Nsk bytes.
+fn pad_secret_key(
+    secret_key: &HpkeSecretKey,
+    curve: Curve,
+) -> Result<Zeroizing<Vec<u8>>, AwsLcCryptoError> {
+    let key_size = curve.secret_key_size();
+    let padding = key_size
+        .checked_sub(secret_key.len())
         .ok_or(AwsLcCryptoError::InvalidKeyData)?;
+    let mut padded_secret_key = Zeroizing::new(vec![0u8; key_size]);
+    padded_secret_key[padding..].copy_from_slice(secret_key);
 
-    let mut secret = vec![0u8; curve.secret_key_size()];
-
-    // returns one on success and zero on error
-    let res = unsafe {
-        X25519(
-            secret.as_mut_ptr(),
-            secret_key.as_ptr(),
-            public_key.as_ptr(),
-        )
-    };
-
-    (res == 1).then_some(secret).ok_or(Unspecified.into())
-}
-
-pub fn x25519_generate() -> Result<(Vec<u8>, Vec<u8>), AwsLcCryptoError> {
-    let curve = Curve::X25519;
-
-    let mut private_key = vec![0u8; curve.secret_key_size()];
-    let mut public_key = vec![0u8; curve.public_key_size()];
-
-    unsafe { X25519_keypair(public_key.as_mut_ptr(), private_key.as_mut_ptr()) }
-
-    Ok((private_key, public_key))
-}
-
-pub fn x25519_public_key(secret_key: &[u8]) -> Result<Vec<u8>, AwsLcCryptoError> {
-    let mut public_key = vec![0u8; Curve::X25519.public_key_size()];
-
-    unsafe { X25519_public_from_private(public_key.as_mut_ptr(), secret_key.as_ptr()) }
-
-    Ok(public_key)
+    Ok(padded_secret_key)
 }
