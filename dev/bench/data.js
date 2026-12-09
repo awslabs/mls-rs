@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795017025266,
+  "lastUpdate": 1796840673388,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -32815,6 +32815,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 152836,
             "range": "± 1126",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "sinshu@cloudflare.com",
+            "name": "Xinshu Ma",
+            "username": "sus0pid"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "83b60984fb5f6871db071b92b8c9febf258e18a5",
+          "message": "feat: Add HPKE building blocks for the PQ KEMs (#416)\n\n* feat: Add SHAKE256 variable-length hash\n\nUsed by LabeledDerive (draft-ietf-hpke-hpke-06 §4.4).\n\n* feat: Add LabeledDerive\n\nOne-stage KDF of draft-ietf-hpke-hpke-06 §4.4, used by the PQ KEMs.\n\n* feat: Let KEMs skip the DHKEM DeriveKeyPair step\n\nAdd KemType::derive_key_pair_uses_dkp_prk (default true). The PQ KEMs\nderive their keys themselves (draft-ietf-hpke-pq-05 §3, §4).\n\n* feat: Add SeedRng\n\nRandom source for KEMs whose secret key is a seed.\n\n* fix: Zeroize LabeledDerive input and output",
+          "timestamp": "2026-12-09T19:14:47+01:00",
+          "tree_id": "b2bbf5c9541d58ec4b74c3df2abf4df5ba69027c",
+          "url": "https://github.com/awslabs/mls-rs/commit/83b60984fb5f6871db071b92b8c9febf258e18a5"
+        },
+        "date": 1796840672192,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 309488,
+            "range": "± 3999",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 314727,
+            "range": "± 4339",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 361065,
+            "range": "± 6617",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 829777,
+            "range": "± 11259",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 5366214,
+            "range": "± 176673",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1715431,
+            "range": "± 48428",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 4720851,
+            "range": "± 39633",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 8737426,
+            "range": "± 133851",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 526368,
+            "range": "± 10584",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 617530,
+            "range": "± 5673",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 713753,
+            "range": "± 7651",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 18020,
+            "range": "± 392",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 64043,
+            "range": "± 1933",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 123759,
+            "range": "± 1703",
             "unit": "ns/iter"
           }
         ]
