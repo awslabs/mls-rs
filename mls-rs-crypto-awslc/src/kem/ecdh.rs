@@ -58,6 +58,7 @@ impl mls_rs_crypto_traits::DhType for Ecdh {
         secret_key: &HpkeSecretKey,
         public_key: &HpkePublicKey,
     ) -> Result<Vec<u8>, Self::Error> {
+        check_public_key_size(public_key, self.curve)?;
         let algo = self.algorithm()?;
 
         agree(
@@ -101,6 +102,8 @@ impl mls_rs_crypto_traits::DhType for Ecdh {
     }
 
     fn public_key_validate(&self, key: &HpkePublicKey) -> Result<(), Self::Error> {
+        check_public_key_size(key, self.curve)?;
+
         if self.curve != Curve::X25519 {
             ParsedPublicKey::try_from(UnparsedPublicKey::new(self.algorithm()?, key))?;
         }
@@ -119,6 +122,15 @@ where
     T::Target: AsRef<[u8]>,
 {
     Ok(key.as_be_bytes()?.as_ref().to_vec())
+}
+
+// RFC 9180 §7.1.1: DeserializePublicKey takes exactly Npk bytes (uncompressed
+// point / raw X25519). aws-lc-rs would also accept DER SPKI, which other
+// providers reject.
+fn check_public_key_size(key: &HpkePublicKey, curve: Curve) -> Result<(), AwsLcCryptoError> {
+    (key.len() == curve.public_key_size())
+        .then_some(())
+        .ok_or(AwsLcCryptoError::InvalidKeyData)
 }
 
 // Accepts keys stored without leading zeros, as `EcPrivateKey::to_vec` emits;
