@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796841191155,
+  "lastUpdate": 1796923593136,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33031,6 +33031,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 124757,
             "range": "± 3456",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "mulmarta@amazon.ch",
+            "name": "mulmarta",
+            "username": "mulmarta"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d7f86c7caf214c4fd2042352ff6d841821f81cee",
+          "message": "fix: Verify that cipher suite matches (#427)\n\n* fix: Check that cipher suite in Welcome matches key package\n\n* fix(awslc-crypto): AwsLcCryptoProvider returns None for disabled cipher suites\n\n* chore: Bump version to 0.58.1",
+          "timestamp": "2026-12-10T18:20:44+01:00",
+          "tree_id": "ec41b9e880ccbb36a89ec8bd97c7131b2ebcf2d8",
+          "url": "https://github.com/awslabs/mls-rs/commit/d7f86c7caf214c4fd2042352ff6d841821f81cee"
+        },
+        "date": 1796923591801,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 203112,
+            "range": "± 12698",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 206412,
+            "range": "± 12692",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 236930,
+            "range": "± 10814",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 559100,
+            "range": "± 23382",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 3828184,
+            "range": "± 83745",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1049123,
+            "range": "± 35278",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 2966472,
+            "range": "± 85152",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 5420205,
+            "range": "± 126075",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 324034,
+            "range": "± 7822",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 398282,
+            "range": "± 8552",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 502998,
+            "range": "± 9150",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 14737,
+            "range": "± 739",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 52213,
+            "range": "± 4745",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 100961,
+            "range": "± 11639",
             "unit": "ns/iter"
           }
         ]
