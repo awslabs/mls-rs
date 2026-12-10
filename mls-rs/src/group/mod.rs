@@ -2076,31 +2076,33 @@ impl<C: ClientConfig> Group<C> {
 
     #[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
     async fn decrypt_group_info_internal(
-        welcome: &MlsMessage,
+        welcome_mls_message: &MlsMessage,
         config: &C,
         #[cfg(feature = "psk")] additional_psk: Option<PskSecretInput>,
     ) -> Result<(GroupInfo, KeyPackageGeneration, GroupSecrets, PskSecret), MlsError> {
-        let protocol_version = welcome.version;
-
-        if !config.version_supported(protocol_version) {
-            return Err(MlsError::UnsupportedProtocolVersion(protocol_version));
+        if !config.version_supported(welcome_mls_message.version) {
+            return Err(MlsError::UnsupportedProtocolVersion(
+                welcome_mls_message.version,
+            ));
         }
 
-        let MlsMessagePayload::Welcome(welcome) = &welcome.payload else {
+        let MlsMessagePayload::Welcome(welcome) = &welcome_mls_message.payload else {
             return Err(MlsError::UnexpectedMessageType);
         };
-
-        let cipher_suite_provider =
-            cipher_suite_provider(config.crypto_provider(), welcome.cipher_suite)?;
 
         let (encrypted_group_secrets, key_package_generation) =
             find_key_package_generation(&config.key_package_repo(), &welcome.secrets).await?;
 
-        let key_package_version = key_package_generation.key_package.version;
-
-        if key_package_version != protocol_version {
+        if key_package_generation.key_package.version != welcome_mls_message.version {
             return Err(MlsError::ProtocolVersionMismatch);
         }
+
+        if key_package_generation.key_package.cipher_suite != welcome.cipher_suite {
+            return Err(MlsError::CipherSuiteMismatch);
+        }
+
+        let cipher_suite_provider =
+            cipher_suite_provider(config.crypto_provider(), welcome.cipher_suite)?;
 
         // Decrypt the encrypted_group_secrets using HPKE with the algorithms indicated by the
         // cipher suite and the HPKE private key corresponding to the GroupSecrets. If a
@@ -4518,6 +4520,45 @@ mod tests {
             res,
             Err(MlsError::UnsupportedCipherSuite(TEST_CIPHER_SUITE))
         );
+    }
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn joining_group_fails_if_welcome_cipher_suite_differs_from_key_package() {
+        let mut alice_group = test_group(TEST_PROTOCOL_VERSION, TEST_CIPHER_SUITE).await;
+
+        let (bob, bob_key_pkg) =
+            test_client_with_key_pkg(TEST_PROTOCOL_VERSION, TEST_CIPHER_SUITE, "bob").await;
+
+        let mut commit_output = alice_group
+            .commit_builder()
+            .add_member(bob_key_pkg)
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+
+        let other_cipher_suite = TestCryptoProvider::all_supported_cipher_suites()
+            .into_iter()
+            .find(|&cs| cs != TEST_CIPHER_SUITE)
+            .unwrap();
+
+        let MlsMessagePayload::Welcome(welcome) = &mut commit_output.welcome_messages[0].payload
+        else {
+            panic!("expected welcome message");
+        };
+
+        welcome.cipher_suite = other_cipher_suite;
+
+        let res = Group::join(
+            &commit_output.welcome_messages[0],
+            commit_output.ratchet_tree,
+            bob.config.clone(),
+            bob.signer.clone().unwrap(),
+            None,
+        )
+        .await
+        .map(|_| ());
+
+        assert_matches!(res, Err(MlsError::CipherSuiteMismatch));
     }
 
     #[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
