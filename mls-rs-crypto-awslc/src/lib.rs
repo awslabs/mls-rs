@@ -337,6 +337,10 @@ impl CryptoProvider for AwsLcCryptoProvider {
         &self,
         cipher_suite: CipherSuite,
     ) -> Option<Self::CipherSuiteProvider> {
+        self.enabled_cipher_suites
+            .contains(&cipher_suite)
+            .then_some(())?;
+
         let classical_cs = match cipher_suite {
             #[cfg(feature = "post-quantum")]
             CipherSuite::ML_KEM_1024 => CipherSuite::P384_AES256,
@@ -749,6 +753,19 @@ fn mls_core_tests() {
 
         mls_rs_core::crypto::test_suite::verify_hpke_context_tests(&hpke, cs);
         mls_rs_core::crypto::test_suite::verify_hpke_encap_tests(&mut hpke, cs);
+    }
+}
+
+#[test]
+fn disabled_cipher_suite_has_no_provider() {
+    let mut enabled = AwsLcCryptoProvider::supported_classical_cipher_suites();
+    let disabled = enabled.remove(0);
+    let provider = AwsLcCryptoProvider::with_enabled_cipher_suites(enabled.clone());
+
+    assert!(provider.cipher_suite_provider(disabled).is_none());
+
+    for cs in enabled {
+        assert!(provider.cipher_suite_provider(cs).is_some());
     }
 }
 
