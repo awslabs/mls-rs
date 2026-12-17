@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796923593136,
+  "lastUpdate": 1797504673311,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33139,6 +33139,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 100961,
             "range": "± 11639",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "muscariello@ieee.org",
+            "name": "Luca Muscariello",
+            "username": "muscariello"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fda695b426f38aadc9ab9926440c443215908f5a",
+          "message": "fix: bump hpke and traits to 0.22.1 and require them from awslc (#429)\n\nmls-rs-crypto-awslc 0.28.1 was published against SeedRng and the other\nPQ building blocks from #416, which are not in the released\nmls-rs-crypto-hpke 0.22.0 or mls-rs-crypto-traits 0.22.0. With the\n`post-quantum` feature it does not compile against the registry\nversions.\n\nBump traits and hpke to 0.22.1 (additive, cargo-semver-checks clean),\nrequire hpke 0.22.1 from awslc, and bump awslc to 0.28.2.\n\nFixes #428\n\nSigned-off-by: Luca Muscariello <muscariello@ieee.org>",
+          "timestamp": "2026-12-17T11:47:24+01:00",
+          "tree_id": "8bc00d3d90b05a12d1890127290edd65880dbdb0",
+          "url": "https://github.com/awslabs/mls-rs/commit/fda695b426f38aadc9ab9926440c443215908f5a"
+        },
+        "date": 1797504671943,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 329738,
+            "range": "± 10505",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 335324,
+            "range": "± 9705",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 393452,
+            "range": "± 10924",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 990424,
+            "range": "± 20140",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 7046392,
+            "range": "± 134388",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1824907,
+            "range": "± 56424",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 4991328,
+            "range": "± 52273",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 9125127,
+            "range": "± 117632",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 573895,
+            "range": "± 7374",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 703930,
+            "range": "± 7236",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 849192,
+            "range": "± 75213",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 23727,
+            "range": "± 476",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 84573,
+            "range": "± 2102",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 169120,
+            "range": "± 77194",
             "unit": "ns/iter"
           }
         ]
