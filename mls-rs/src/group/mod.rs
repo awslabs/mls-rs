@@ -42,7 +42,9 @@ use crate::extension::ExternalPubExt;
 
 use self::message_hash::MessageHash;
 #[cfg(feature = "private_message")]
-use self::mls_rules::{EncryptionOptions, MlsRules};
+use self::mls_rules::EncryptionOptions;
+#[cfg(any(feature = "private_message", feature = "secret_tree_access"))]
+use self::mls_rules::MlsRules;
 
 #[cfg(feature = "psk")]
 pub use self::resumption::ReinitClient;
@@ -1460,10 +1462,11 @@ where
         message: &PrivateMessage,
     ) -> Result<AuthenticatedContent, MlsError> {
         let epoch_id = message.epoch;
+        let max_ratchet_back_history = self.config.mls_rules().max_ratchet_back_history();
 
         let auth_content = if epoch_id == self.context().epoch {
             let content = CiphertextProcessor::new(self, self.cipher_suite_provider.clone())
-                .open(message)
+                .open(message, max_ratchet_back_history)
                 .await?;
 
             verify_auth_content_signature(
@@ -1487,7 +1490,7 @@ where
                     .ok_or(MlsError::EpochNotFound)?;
 
                 let content = CiphertextProcessor::new(epoch, self.cipher_suite_provider.clone())
-                    .open(message)
+                    .open(message, max_ratchet_back_history)
                     .await?;
 
                 verify_auth_content_signature(
@@ -1994,6 +1997,8 @@ where
         sender: u32,
         generation: u32,
     ) -> Result<MessageKey, MlsError> {
+        let max_ratchet_back_history = self.config.mls_rules().max_ratchet_back_history();
+
         let key = self
             .epoch_secrets
             .secret_tree
@@ -2002,6 +2007,7 @@ where
                 crate::tree_kem::node::NodeIndex::from(sender),
                 KeyType::Application,
                 generation,
+                max_ratchet_back_history,
             )
             .await?;
 
