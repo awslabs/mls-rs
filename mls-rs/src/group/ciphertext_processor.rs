@@ -85,13 +85,20 @@ where
         sender: LeafIndex,
         key_type: KeyType,
         generation: u32,
+        max_ratchet_back_history: u32,
     ) -> Result<MessageKeyData, MlsError> {
         let sender = NodeIndex::from(sender);
 
         self.group_state
             .epoch_secrets_mut()
             .secret_tree
-            .message_key_generation(&self.cipher_suite_provider, sender, key_type, generation)
+            .message_key_generation(
+                &self.cipher_suite_provider,
+                sender,
+                key_type,
+                generation,
+                max_ratchet_back_history,
+            )
             .await
     }
 
@@ -195,6 +202,7 @@ where
     pub async fn open(
         &mut self,
         ciphertext: &PrivateMessage,
+        max_ratchet_back_history: u32,
     ) -> Result<AuthenticatedContent, MlsError> {
         // Decrypt the sender data with the derived sender_key and sender_nonce from the message
         // epoch's key schedule
@@ -212,7 +220,12 @@ where
 
         // Decrypt the content of the message using the grabbed key
         let key = self
-            .decryption_key(sender_data.sender, key_type, sender_data.generation)
+            .decryption_key(
+                sender_data.sender,
+                key_type,
+                sender_data.generation,
+                max_ratchet_back_history,
+            )
             .await?;
 
         let sender = Sender::Member(*sender_data.sender);
@@ -290,6 +303,7 @@ mod test {
     };
 
     use super::{CiphertextProcessor, GroupStateProvider, MlsError, SenderData};
+    use crate::group::mls_rules::DEFAULT_MAX_RATCHET_BACK_HISTORY;
 
     use alloc::vec;
     use assert_matches::assert_matches;
@@ -349,7 +363,10 @@ mod test {
 
                 let mut receiver_processor = test_processor(&mut receiver_group, cipher_suite);
 
-                let decrypted = receiver_processor.open(&ciphertext).await.unwrap();
+                let decrypted = receiver_processor
+                    .open(&ciphertext, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+                    .await
+                    .unwrap();
 
                 assert_eq!(decrypted, test_data.content);
             }
@@ -439,7 +456,9 @@ mod test {
             .await
             .unwrap();
 
-        let res = ciphertext_processor.open(&ciphertext).await;
+        let res = ciphertext_processor
+            .open(&ciphertext, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+            .await;
 
         assert_matches!(res, Err(MlsError::CantProcessMessageFromSelf))
     }
@@ -463,7 +482,9 @@ mod test {
             ciphertext.ciphertext = random_bytes(ciphertext.ciphertext.len());
             receiver_group.private_tree.self_index = LeafIndex::unchecked(1);
 
-            let res = ciphertext_processor.open(&ciphertext).await;
+            let res = ciphertext_processor
+                .open(&ciphertext, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+                .await;
 
             assert!(res.is_err());
         }

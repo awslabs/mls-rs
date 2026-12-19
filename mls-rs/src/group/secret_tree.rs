@@ -18,8 +18,6 @@ use mls_rs_core::error::IntoAnyError;
 
 use super::key_schedule::kdf_expand_with_label;
 
-pub(crate) const MAX_RATCHET_BACK_HISTORY: u32 = 1024;
-
 #[derive(Clone, Debug, PartialEq, MlsSize, MlsEncode, MlsDecode)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
@@ -166,16 +164,17 @@ impl SecretRatchets {
         cipher_suite_provider: &P,
         generation: u32,
         key_type: KeyType,
+        max_ratchet_back_history: u32,
     ) -> Result<MessageKeyData, MlsError> {
         match key_type {
             KeyType::Handshake => {
                 self.handshake
-                    .get_message_key(cipher_suite_provider, generation)
+                    .get_message_key(cipher_suite_provider, generation, max_ratchet_back_history)
                     .await
             }
             KeyType::Application => {
                 self.application
-                    .get_message_key(cipher_suite_provider, generation)
+                    .get_message_key(cipher_suite_provider, generation, max_ratchet_back_history)
                     .await
             }
         }
@@ -327,6 +326,7 @@ impl<T: TreeIndex> SecretTree<T> {
         leaf_index: T,
         key_type: KeyType,
         generation: u32,
+        max_ratchet_back_history: u32,
     ) -> Result<MessageKeyData, MlsError> {
         let LeafRatchet {
             mut ratchet,
@@ -334,7 +334,7 @@ impl<T: TreeIndex> SecretTree<T> {
         } = self.leaf_ratchet(cipher_suite, &leaf_index).await?;
 
         let message_key_data = ratchet
-            .message_key_generation(cipher_suite, generation, key_type)
+            .message_key_generation(cipher_suite, generation, key_type, max_ratchet_back_history)
             .await?;
 
         updates.push((leaf_index, Some(SecretTreeNode::Ratchet(ratchet))));
@@ -528,13 +528,13 @@ impl SecretKeyRatchet {
         &mut self,
         cipher_suite_provider: &P,
         generation: u32,
+        max_ratchet_back_history: u32,
     ) -> Result<MessageKeyData, MlsError> {
         #[cfg(feature = "out_of_order")]
         if generation < self.generation {
             return self
                 .history
-                .remove_entry(&generation)
-                .map(|(_, mk)| mk)
+                .remove(&generation)
                 .ok_or(MlsError::KeyMissing(generation));
         }
 
@@ -543,7 +543,7 @@ impl SecretKeyRatchet {
             return Err(MlsError::KeyMissing(generation));
         }
 
-        let max_generation_allowed = self.generation + MAX_RATCHET_BACK_HISTORY;
+        let max_generation_allowed = self.generation.saturating_add(max_ratchet_back_history);
 
         if generation > max_generation_allowed {
             return Err(MlsError::InvalidFutureGeneration(generation));
@@ -555,9 +555,19 @@ impl SecretKeyRatchet {
         }
 
         #[cfg(feature = "out_of_order")]
-        while self.generation < generation {
-            let key_data = self.next_message_key(cipher_suite_provider).await?;
-            self.history.insert(key_data.generation, key_data);
+        if self.generation < generation {
+            let oldest_retained = generation.saturating_sub(max_ratchet_back_history);
+            self.history.retain(|g, _| *g >= oldest_retained);
+
+            #[cfg(feature = "std")]
+            let _ = self
+                .history
+                .try_reserve((generation - self.generation) as usize);
+
+            while self.generation < generation {
+                let key_data = self.next_message_key(cipher_suite_provider).await?;
+                self.history.insert(key_data.generation, key_data);
+            }
         }
 
         self.next_message_key(cipher_suite_provider).await
@@ -711,6 +721,7 @@ pub(crate) mod test_utils {
 
 #[cfg(test)]
 mod tests {
+    use crate::group::mls_rules::DEFAULT_MAX_RATCHET_BACK_HISTORY;
     use alloc::vec;
 
     use crate::{
@@ -831,12 +842,18 @@ mod tests {
             let clone_2 = ratchet_clone.next_message_key(&provider).await.unwrap();
 
             // Going back in time should result in an error
-            let res = ratchet_clone.get_message_key(&provider, 0).await;
+            let res = ratchet_clone
+                .get_message_key(&provider, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+                .await;
             assert!(res.is_err());
 
             // Calling get key should be the same as calling next until hitting the desired generation
             let second_key = ratchet
-                .get_message_key(&provider, ratchet_clone.generation - 1)
+                .get_message_key(
+                    &provider,
+                    ratchet_clone.generation - 1,
+                    DEFAULT_MAX_RATCHET_BACK_HISTORY,
+                )
                 .await
                 .unwrap();
 
@@ -878,13 +895,22 @@ mod tests {
         // Ask for all the keys in order from the original ratchet
         let mut ordered_keys = Vec::<MessageKeyData>::new();
 
-        for i in 0..=MAX_RATCHET_BACK_HISTORY {
-            ordered_keys.push(ratchet.get_message_key(&provider, i).await.unwrap());
+        for i in 0..=DEFAULT_MAX_RATCHET_BACK_HISTORY {
+            ordered_keys.push(
+                ratchet
+                    .get_message_key(&provider, i, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+                    .await
+                    .unwrap(),
+            );
         }
 
-        // Ask for a key at index MAX_RATCHET_BACK_HISTORY in the clone
+        // Ask for a key at index DEFAULT_MAX_RATCHET_BACK_HISTORY in the clone
         let last_key = ratchet_clone
-            .get_message_key(&provider, MAX_RATCHET_BACK_HISTORY)
+            .get_message_key(
+                &provider,
+                DEFAULT_MAX_RATCHET_BACK_HISTORY,
+                DEFAULT_MAX_RATCHET_BACK_HISTORY,
+            )
             .await
             .unwrap();
 
@@ -893,13 +919,18 @@ mod tests {
         // Get all the other keys
         let mut back_history_keys = Vec::<MessageKeyData>::new();
 
-        for i in 0..MAX_RATCHET_BACK_HISTORY - 1 {
-            back_history_keys.push(ratchet_clone.get_message_key(&provider, i).await.unwrap());
+        for i in 0..DEFAULT_MAX_RATCHET_BACK_HISTORY - 1 {
+            back_history_keys.push(
+                ratchet_clone
+                    .get_message_key(&provider, i, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+                    .await
+                    .unwrap(),
+            );
         }
 
         assert_eq!(
             back_history_keys,
-            ordered_keys[..(MAX_RATCHET_BACK_HISTORY as usize) - 1]
+            ordered_keys[..(DEFAULT_MAX_RATCHET_BACK_HISTORY as usize) - 1]
         );
     }
 
@@ -913,8 +944,13 @@ mod tests {
             .await
             .unwrap();
 
-        ratchet.get_message_key(&provider, 10).await.unwrap();
-        let res = ratchet.get_message_key(&provider, 9).await;
+        ratchet
+            .get_message_key(&provider, 10, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+            .await
+            .unwrap();
+        let res = ratchet
+            .get_message_key(&provider, 9, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+            .await;
         assert_matches!(res, Err(MlsError::KeyMissing(9)))
     }
 
@@ -928,16 +964,117 @@ mod tests {
             .unwrap();
 
         let res = ratchet
-            .get_message_key(&provider, MAX_RATCHET_BACK_HISTORY + 1)
+            .get_message_key(
+                &provider,
+                DEFAULT_MAX_RATCHET_BACK_HISTORY + 1,
+                DEFAULT_MAX_RATCHET_BACK_HISTORY,
+            )
             .await;
 
-        let invalid_generation = MAX_RATCHET_BACK_HISTORY + 1;
+        let invalid_generation = DEFAULT_MAX_RATCHET_BACK_HISTORY + 1;
 
         assert_matches!(
             res,
             Err(MlsError::InvalidFutureGeneration(invalid))
             if invalid == invalid_generation
         )
+    }
+
+    #[cfg(feature = "out_of_order")]
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn history_is_bounded_by_max_ratchet_back_history() {
+        let provider = test_cipher_suite_provider(TEST_CIPHER_SUITE);
+        let max_ratchet_back_history = 10;
+
+        let mut ratchet = SecretKeyRatchet::new(&provider, &[0u8; 32], KeyType::Handshake)
+            .await
+            .unwrap();
+
+        // Repeatedly skip as many generations as allowed
+        for _ in 0..20 {
+            let generation = ratchet.generation + max_ratchet_back_history;
+
+            ratchet
+                .get_message_key(&provider, generation, max_ratchet_back_history)
+                .await
+                .unwrap();
+
+            assert!(ratchet.history.len() <= max_ratchet_back_history as usize);
+        }
+
+        // Keys older than the window were pruned
+        let res = ratchet
+            .get_message_key(&provider, 0, max_ratchet_back_history)
+            .await;
+
+        assert_matches!(res, Err(MlsError::KeyMissing(0)));
+
+        // Keys within the window are still available
+        let generation = ratchet.generation - 2;
+
+        ratchet
+            .get_message_key(&provider, generation, max_ratchet_back_history)
+            .await
+            .unwrap();
+    }
+
+    #[cfg(feature = "out_of_order")]
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn history_keeps_keys_within_max_ratchet_back_history() {
+        let provider = test_cipher_suite_provider(TEST_CIPHER_SUITE);
+        let max_ratchet_back_history = 10;
+
+        let mut ratchet = SecretKeyRatchet::new(&provider, &[0u8; 32], KeyType::Handshake)
+            .await
+            .unwrap();
+
+        // Skips generations 0..10, all within the window
+        ratchet
+            .get_message_key(&provider, 10, max_ratchet_back_history)
+            .await
+            .unwrap();
+
+        assert_eq!(ratchet.history.len(), 10);
+
+        // Skips generations 11..15, which pushes generations 0..5 out of the window
+        ratchet
+            .get_message_key(&provider, 15, max_ratchet_back_history)
+            .await
+            .unwrap();
+
+        let mut retained = ratchet.history.keys().copied().collect::<Vec<_>>();
+        retained.sort();
+
+        assert_eq!(retained, [5, 6, 7, 8, 9, 11, 12, 13, 14]);
+    }
+
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn custom_max_ratchet_back_history_is_enforced() {
+        let provider = test_cipher_suite_provider(TEST_CIPHER_SUITE);
+        let max_ratchet_back_history = 10;
+
+        let mut ratchet = SecretKeyRatchet::new(&provider, &[0u8; 32], KeyType::Handshake)
+            .await
+            .unwrap();
+
+        let res = ratchet
+            .get_message_key(
+                &provider,
+                max_ratchet_back_history + 1,
+                max_ratchet_back_history,
+            )
+            .await;
+
+        assert_matches!(res, Err(MlsError::InvalidFutureGeneration(11)));
+
+        ratchet
+            .get_message_key(
+                &provider,
+                max_ratchet_back_history,
+                max_ratchet_back_history,
+            )
+            .await
+            .unwrap();
     }
 
     #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
@@ -949,7 +1086,7 @@ mod tests {
 
         // We receive a ciphertext from leaf 2 (node 4) that fails to decrypt
         test_tree
-            .message_key_generation(&cs, 4, key_type, 0)
+            .message_key_generation(&cs, 4, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
             .await
             .unwrap();
 
@@ -957,19 +1094,21 @@ mod tests {
 
         // The key of the rejected ciphertext is still available
         test_tree
-            .message_key_generation(&cs, 4, key_type, 0)
+            .message_key_generation(&cs, 4, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
             .await
             .unwrap();
 
         test_tree.commit_pending();
 
         // Due to a double hit we receive that ciphertext again
-        let res = test_tree.message_key_generation(&cs, 4, key_type, 0).await;
+        let res = test_tree
+            .message_key_generation(&cs, 4, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+            .await;
         assert_matches!(res, Err(MlsError::KeyMissing(0)));
 
         // We receive another ciphertext from leaf 2
         test_tree
-            .message_key_generation(&cs, 4, key_type, 1)
+            .message_key_generation(&cs, 4, key_type, 1, DEFAULT_MAX_RATCHET_BACK_HISTORY)
             .await
             .unwrap();
 
@@ -985,20 +1124,22 @@ mod tests {
 
         // Derive a key but don't commit or discard it yet.
         test_tree
-            .message_key_generation(&cs, 4, key_type, 0)
+            .message_key_generation(&cs, 4, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
             .await
             .unwrap();
 
         // A second derivation, even for a different leaf, must not proceed while
         // the first one is still uncommitted.
-        let res = test_tree.message_key_generation(&cs, 6, key_type, 0).await;
+        let res = test_tree
+            .message_key_generation(&cs, 6, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
+            .await;
         assert_matches!(res, Err(MlsError::TransactionInProgress));
 
         // Committing clears the pending state so derivation can proceed again.
         test_tree.commit_pending();
 
         test_tree
-            .message_key_generation(&cs, 6, key_type, 0)
+            .message_key_generation(&cs, 6, key_type, 0, DEFAULT_MAX_RATCHET_BACK_HISTORY)
             .await
             .unwrap();
 
@@ -1165,6 +1306,7 @@ mod interop_tests {
     };
 
     use super::SecretTree;
+    use crate::group::mls_rules::DEFAULT_MAX_RATCHET_BACK_HISTORY;
 
     #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
     async fn interop_test_vector() {
@@ -1191,6 +1333,7 @@ mod interop_tests {
                             (index as u32) * 2,
                             KeyType::Application,
                             leaf.generation,
+                            DEFAULT_MAX_RATCHET_BACK_HISTORY,
                         )
                         .await
                         .unwrap();
@@ -1206,6 +1349,7 @@ mod interop_tests {
                             (index as u32) * 2,
                             KeyType::Handshake,
                             leaf.generation,
+                            DEFAULT_MAX_RATCHET_BACK_HISTORY,
                         )
                         .await
                         .unwrap();
@@ -1270,13 +1414,25 @@ mod interop_tests {
                                 let index = leaf * 2u32;
 
                                 let handshake_key = tree
-                                    .message_key_generation(&cs, index, KeyType::Handshake, gen)
+                                    .message_key_generation(
+                                        &cs,
+                                        index,
+                                        KeyType::Handshake,
+                                        gen,
+                                        DEFAULT_MAX_RATCHET_BACK_HISTORY,
+                                    )
                                     .unwrap();
 
                                 tree.commit_pending();
 
                                 let app_key = tree
-                                    .message_key_generation(&cs, index, KeyType::Application, gen)
+                                    .message_key_generation(
+                                        &cs,
+                                        index,
+                                        KeyType::Application,
+                                        gen,
+                                        DEFAULT_MAX_RATCHET_BACK_HISTORY,
+                                    )
                                     .unwrap();
 
                                 tree.commit_pending();

@@ -1,6 +1,6 @@
 [package]
 name = "mls-rs"
-version = "0.58.1"
+version = "0.58.2"
 edition = "2021"
 rust-version = "1.82.0"
 description = "An implementation of Messaging Layer Security (RFC 9420)"

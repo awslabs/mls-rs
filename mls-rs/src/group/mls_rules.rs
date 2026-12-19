@@ -25,6 +25,9 @@ use crate::group::proposal::CustomProposal;
 
 use super::GroupContext;
 
+/// Default value returned by [`MlsRules::max_ratchet_back_history`].
+pub(crate) const DEFAULT_MAX_RATCHET_BACK_HISTORY: u32 = 1024;
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum CommitDirection {
     Send,
@@ -211,6 +214,19 @@ pub trait MlsRules: Send + Sync {
     fn custom_proposal_requires_update_path(&self, _proposal: &CustomProposal) -> bool {
         true
     }
+
+    /// Maximum number of generations a received private message may be ahead of the
+    /// sender's current secret tree ratchet generation.
+    ///
+    /// When decrypting a message, the receiver ratchets the sender's secret tree forward up to
+    /// the message's generation. A message whose generation exceeds the current generation by
+    /// more than this value is rejected with `InvalidFutureGeneration`. With the `out_of_order`
+    /// feature, this also bounds how many skipped keys can be retained per ratchet.
+    ///
+    /// The default implementation returns 1024.
+    fn max_ratchet_back_history(&self) -> u32 {
+        DEFAULT_MAX_RATCHET_BACK_HISTORY
+    }
 }
 
 macro_rules! delegate_mls_rules {
@@ -256,6 +272,10 @@ macro_rules! delegate_mls_rules {
             fn custom_proposal_requires_update_path(&self, proposal: &CustomProposal) -> bool {
                 (**self).custom_proposal_requires_update_path(proposal)
             }
+
+            fn max_ratchet_back_history(&self) -> u32 {
+                (**self).max_ratchet_back_history()
+            }
         }
     };
 }
@@ -263,13 +283,25 @@ macro_rules! delegate_mls_rules {
 delegate_mls_rules!(Box<T>);
 delegate_mls_rules!(&T);
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 #[non_exhaustive]
 /// Default MLS rules with pass-through proposal filter and customizable options.
 pub struct DefaultMlsRules {
     pub commit_options: CommitOptions,
     pub encryption_options: EncryptionOptions,
     pub custom_proposals_that_require_update_path: Vec<ProposalType>,
+    pub max_ratchet_back_history: u32,
+}
+
+impl Default for DefaultMlsRules {
+    fn default() -> Self {
+        Self {
+            commit_options: Default::default(),
+            encryption_options: Default::default(),
+            custom_proposals_that_require_update_path: Default::default(),
+            max_ratchet_back_history: DEFAULT_MAX_RATCHET_BACK_HISTORY,
+        }
+    }
 }
 
 impl DefaultMlsRules {
@@ -301,6 +333,15 @@ impl DefaultMlsRules {
     ) -> Self {
         Self {
             custom_proposals_that_require_update_path,
+            ..self
+        }
+    }
+
+    /// Set the maximum number of generations a received message may be ahead of the
+    /// sender's current ratchet generation. See [`MlsRules::max_ratchet_back_history`].
+    pub fn with_max_ratchet_back_history(self, max_ratchet_back_history: u32) -> Self {
+        Self {
+            max_ratchet_back_history,
             ..self
         }
     }
@@ -343,5 +384,9 @@ impl MlsRules for DefaultMlsRules {
     fn custom_proposal_requires_update_path(&self, proposal: &CustomProposal) -> bool {
         self.custom_proposals_that_require_update_path
             .contains(&proposal.proposal_type())
+    }
+
+    fn max_ratchet_back_history(&self) -> u32 {
+        self.max_ratchet_back_history
     }
 }
