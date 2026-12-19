@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797504673311,
+  "lastUpdate": 1797703357002,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33247,6 +33247,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 169120,
             "range": "± 77194",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jeansolpatre@pm.me",
+            "name": "jean-sol-patre",
+            "username": "jean-sol-patre"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c39018ba6053ab18660ebe49820dcdd6b243d487",
+          "message": "Generation gap, memory bomb (#430)\n\n* AppMessage Generation limit is now configurable by the consumer. The limit stays the same as before by default.\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>\n\n* Prune ratchet secrets to keep the size of the Map always below the maximum allowed. Prevents a modified client from sending Memory bombs to all the clients in the group.\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>\n\n* v0.58.2\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>\n\n---------\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>",
+          "timestamp": "2026-12-19T18:59:26+01:00",
+          "tree_id": "48ba061b2231acd850c6ea2ae63dd50c13ecf773",
+          "url": "https://github.com/awslabs/mls-rs/commit/c39018ba6053ab18660ebe49820dcdd6b243d487"
+        },
+        "date": 1797703355973,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 201457,
+            "range": "± 8410",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 209145,
+            "range": "± 6385",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 243709,
+            "range": "± 13811",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 585183,
+            "range": "± 36328",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 3948664,
+            "range": "± 184724",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1087381,
+            "range": "± 53800",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 2989499,
+            "range": "± 73371",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 5663922,
+            "range": "± 104314",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 340524,
+            "range": "± 7477",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 418906,
+            "range": "± 11192",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 516518,
+            "range": "± 11422",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 14933,
+            "range": "± 887",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 53747,
+            "range": "± 1611",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 104977,
+            "range": "± 2391",
             "unit": "ns/iter"
           }
         ]
