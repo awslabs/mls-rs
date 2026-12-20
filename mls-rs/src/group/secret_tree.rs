@@ -555,18 +555,20 @@ impl SecretKeyRatchet {
         }
 
         #[cfg(feature = "out_of_order")]
-        if self.generation < generation {
+        {
             let oldest_retained = generation.saturating_sub(max_ratchet_back_history);
             self.history.retain(|g, _| *g >= oldest_retained);
 
-            #[cfg(feature = "std")]
-            let _ = self
-                .history
-                .try_reserve((generation - self.generation) as usize);
+            if self.generation < generation {
+                #[cfg(feature = "std")]
+                let _ = self
+                    .history
+                    .try_reserve((generation - self.generation) as usize);
 
-            while self.generation < generation {
-                let key_data = self.next_message_key(cipher_suite_provider).await?;
-                self.history.insert(key_data.generation, key_data);
+                while self.generation < generation {
+                    let key_data = self.next_message_key(cipher_suite_provider).await?;
+                    self.history.insert(key_data.generation, key_data);
+                }
             }
         }
 
@@ -1014,6 +1016,64 @@ mod tests {
 
         ratchet
             .get_message_key(&provider, generation, max_ratchet_back_history)
+            .await
+            .unwrap();
+    }
+
+    #[cfg(feature = "out_of_order")]
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn history_is_pruned_on_in_order_advancement() {
+        let provider = test_cipher_suite_provider(TEST_CIPHER_SUITE);
+        let max_ratchet_back_history = 10;
+
+        let mut ratchet = SecretKeyRatchet::new(&provider, &[0u8; 32], KeyType::Handshake)
+            .await
+            .unwrap();
+
+        // A generation gap: generation 10 arrives while the ratchet is still at 0,
+        // so keys for generations 0..10 are retained in history.
+        ratchet
+            .get_message_key(
+                &provider,
+                max_ratchet_back_history,
+                max_ratchet_back_history,
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(ratchet.history.len(), max_ratchet_back_history as usize);
+        assert!(ratchet.history.contains_key(&0));
+
+        // The next message arrives in order. Generation 0 falls outside the window and
+        // must be pruned, even though there is no forward jump.
+        ratchet
+            .get_message_key(
+                &provider,
+                max_ratchet_back_history + 1,
+                max_ratchet_back_history,
+            )
+            .await
+            .unwrap();
+
+        assert!(!ratchet.history.contains_key(&0));
+        assert_eq!(ratchet.history.len(), max_ratchet_back_history as usize - 1);
+
+        let res = ratchet
+            .get_message_key(&provider, 0, max_ratchet_back_history)
+            .await;
+        assert_matches!(res, Err(MlsError::KeyMissing(0)));
+
+        // Keys still inside the window remain available
+        ratchet
+            .get_message_key(&provider, 1, max_ratchet_back_history)
+            .await
+            .unwrap();
+        ratchet
+            .get_message_key(
+                &provider,
+                max_ratchet_back_history - 1,
+                max_ratchet_back_history,
+            )
             .await
             .unwrap();
     }
