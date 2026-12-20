@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797703357002,
+  "lastUpdate": 1797780154234,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33355,6 +33355,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 104977,
             "range": "± 2391",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jeansolpatre@pm.me",
+            "name": "jean-sol-patre",
+            "username": "jean-sol-patre"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7c498e3b3ec1ea56a8976d64ebe618915ec4bbca",
+          "message": "fix: prune ratchet history on in-order advancement (#431)\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>",
+          "timestamp": "2026-12-20T16:18:54+01:00",
+          "tree_id": "295b6ba8e12b60c5e523674d48add4ef84dd6156",
+          "url": "https://github.com/awslabs/mls-rs/commit/7c498e3b3ec1ea56a8976d64ebe618915ec4bbca"
+        },
+        "date": 1797780152836,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 313299,
+            "range": "± 6700",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 318512,
+            "range": "± 8655",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 362163,
+            "range": "± 13272",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 833374,
+            "range": "± 14972",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 5370336,
+            "range": "± 187833",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1723291,
+            "range": "± 89431",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 4721758,
+            "range": "± 43016",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 8723944,
+            "range": "± 96642",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 527912,
+            "range": "± 17653",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 616450,
+            "range": "± 8226",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 709588,
+            "range": "± 4892",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 18337,
+            "range": "± 1405",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 63118,
+            "range": "± 457",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 122841,
+            "range": "± 1521",
             "unit": "ns/iter"
           }
         ]
