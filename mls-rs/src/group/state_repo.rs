@@ -102,6 +102,10 @@ where
         &self,
         psk_id: &ResumptionPsk,
     ) -> Result<Option<PreSharedKey>, MlsError> {
+        if psk_id.psk_group_id.0 != self.group_id {
+            return Err(MlsError::GroupIdMismatch);
+        }
+
         // Search the local inserts cache
         if let Some(min) = self.pending_commit.inserts.front().map(|e| e.epoch_id()) {
             if psk_id.psk_epoch >= min {
@@ -355,6 +359,57 @@ mod tests {
                 test_epoch.mls_encode_to_vec().unwrap().into()
             )
         );
+    }
+
+    #[cfg(feature = "psk")]
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn reproducer_cross_group_resumption_secret_is_rejected() {
+        use assert_matches::assert_matches;
+        use zeroize::Zeroizing;
+
+        let current_group = b"current group".to_vec();
+        let foreign_group = b"foreign group".to_vec();
+
+        let mut shared_storage = InMemoryGroupStateStorage::new()
+            .with_max_epoch_retention(2)
+            .unwrap();
+
+        let foreign_epoch = get_test_epoch_with_id(foreign_group.clone(), TEST_CIPHER_SUITE, 0);
+
+        // Store an epoch belonging to a different group in storage that is
+        // shared with the repository used by `current_group`.
+        shared_storage
+            .write(
+                GroupState {
+                    id: foreign_group.clone(),
+                    data: Zeroizing::new(vec![]),
+                },
+                vec![EpochRecord::new(
+                    foreign_epoch.epoch_id(),
+                    foreign_epoch.mls_encode_to_vec().unwrap().into(),
+                )],
+                vec![],
+            )
+            .await
+            .unwrap();
+
+        let repo = GroupStateRepository::new(
+            current_group.clone(),
+            shared_storage.clone(),
+            InMemoryKeyPackageStorage::default(),
+            None,
+        )
+        .unwrap();
+
+        let psk_id = ResumptionPsk {
+            psk_epoch: foreign_epoch.epoch_id(),
+            psk_group_id: PskGroupId(foreign_group.clone()),
+            usage: ResumptionPSKUsage::Application,
+        };
+
+        let res = repo.resumption_secret(&psk_id).await;
+
+        assert_matches!(res, Err(MlsError::GroupIdMismatch));
     }
 
     #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
