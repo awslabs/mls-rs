@@ -41,24 +41,18 @@ impl MlsDecode for ExtensionList {
             const MEAN_EXTENSION_SIZE: usize = 512;
             let size = data.len().checked_div(MEAN_EXTENSION_SIZE).unwrap_or(0);
 
-            let mut extensions = indexmap::IndexMap::with_capacity_and_hasher(
-                size,
-                foldhash::fast::FixedState::default(),
-            );
+            let mut extensions = Vec::with_capacity(size);
+            let mut seen_ext_types = alloc::collections::BTreeSet::new();
 
             while !data.is_empty() {
                 let ext = Extension::mls_decode(data)?;
-                let ext_type = ext.extension_type;
-
-                match extensions.entry(ext_type) {
-                    indexmap::map::Entry::Occupied(_) => {
-                        return Err(mls_rs_codec::Error::Custom(1))
-                    }
-                    indexmap::map::Entry::Vacant(e) => e.insert(ext),
-                };
+                if !seen_ext_types.insert(ext.extension_type) {
+                    return Err(mls_rs_codec::Error::Custom(1));
+                }
+                extensions.push(ext)
             }
 
-            Ok(Self(extensions.into_values().collect()))
+            Ok(Self(extensions))
         })
     }
 }
