@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797780154234,
+  "lastUpdate": 1798043469587,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33463,6 +33463,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 122841,
             "range": "± 1521",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jeansolpatre@pm.me",
+            "name": "jean-sol-patre",
+            "username": "jean-sol-patre"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b8cf260414cac66e68a799625e5cc0aad55066c7",
+          "message": "Fix quadratic allocation when decoding an ExtensionList (#433)\n\n* Fix quadratic allocation when decoding an ExtensionList\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>\n\n* Use BTreeSet instead of indexmap\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>\n\n---------\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>",
+          "timestamp": "2026-12-23T17:27:26+01:00",
+          "tree_id": "5a87867450334d2b9bef03a1637089d2e42aac48",
+          "url": "https://github.com/awslabs/mls-rs/commit/b8cf260414cac66e68a799625e5cc0aad55066c7"
+        },
+        "date": 1798043468099,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 309561,
+            "range": "± 4250",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 312539,
+            "range": "± 6701",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 359863,
+            "range": "± 9921",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 831024,
+            "range": "± 23018",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 5357084,
+            "range": "± 75510",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 1720661,
+            "range": "± 25407",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 4710841,
+            "range": "± 42454",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 8733702,
+            "range": "± 87419",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 525427,
+            "range": "± 8574",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 613830,
+            "range": "± 6248",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 711410,
+            "range": "± 10966",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 17785,
+            "range": "± 502",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 62986,
+            "range": "± 813",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 122133,
+            "range": "± 3257",
             "unit": "ns/iter"
           }
         ]
