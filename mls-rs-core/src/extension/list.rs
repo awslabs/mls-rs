@@ -38,26 +38,21 @@ impl PartialEq for ExtensionList {
 impl MlsDecode for ExtensionList {
     fn mls_decode(reader: &mut &[u8]) -> Result<Self, mls_rs_codec::Error> {
         mls_rs_codec::iter::mls_decode_collection(reader, |data| {
-            let mut list = ExtensionList::new();
+            const MEAN_EXTENSION_SIZE: usize = 512;
+            let size = data.len().checked_div(MEAN_EXTENSION_SIZE).unwrap_or(0);
+
+            let mut extensions = Vec::with_capacity(size);
+            let mut seen_ext_types = alloc::collections::BTreeSet::new();
 
             while !data.is_empty() {
                 let ext = Extension::mls_decode(data)?;
-                let ext_type = ext.extension_type;
-
-                if list.0.iter().any(|e| e.extension_type == ext_type) {
-                    // #[cfg(feature = "std")]
-                    // return Err(mls_rs_codec::Error::Custom(format!(
-                    //    "Extension list has duplicate extension of type {ext_type:?}"
-                    // )));
-
-                    // #[cfg(not(feature = "std"))]
+                if !seen_ext_types.insert(ext.extension_type) {
                     return Err(mls_rs_codec::Error::Custom(1));
                 }
-
-                list.0.push(ext);
+                extensions.push(ext)
             }
 
-            Ok(list)
+            Ok(Self(extensions))
         })
     }
 }
@@ -305,6 +300,44 @@ mod tests {
 
         assert_matches!(
             ExtensionList::mls_decode(&mut &*serialized_extensions),
+            Err(mls_rs_codec::Error::Custom(_))
+        );
+    }
+
+    #[test]
+    fn decoding_fails_on_duplicates_and_preserves_insertion_order() {
+        let extension_vec = vec![
+            Extension::new(ExtensionType(128), vec![0, 1, 2, 3]),
+            Extension::new(ExtensionType(129), vec![1, 2, 3, 4]),
+            Extension::new(ExtensionType(2), vec![5]),
+            Extension::new(ExtensionType(500), vec![6]),
+        ];
+
+        let serialized = ExtensionsVec(extension_vec.clone())
+            .mls_encode_to_vec()
+            .unwrap();
+
+        // Distinct types decode successfully while preserving the wire
+        // insertion order, so that re-encoding reproduces the original bytes.
+        let decoded = ExtensionList::mls_decode(&mut &*serialized.clone()).unwrap();
+
+        let decoded_types: Vec<ExtensionType> =
+            decoded.iter().map(|ext| ext.extension_type).collect();
+
+        let expected_types: Vec<ExtensionType> =
+            extension_vec.iter().map(|ext| ext.extension_type).collect();
+
+        assert_eq!(decoded_types, expected_types);
+        assert_eq!(decoded.mls_encode_to_vec().unwrap(), serialized);
+
+        // A duplicate extension type results in an error.
+        let mut duplicated = extension_vec.clone();
+        duplicated.push(extension_vec[0].clone());
+
+        let serialized_duplicated = ExtensionsVec(duplicated).mls_encode_to_vec().unwrap();
+
+        assert_matches!(
+            ExtensionList::mls_decode(&mut &*serialized_duplicated),
             Err(mls_rs_codec::Error::Custom(_))
         );
     }
