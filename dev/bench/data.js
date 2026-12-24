@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798043469587,
+  "lastUpdate": 1798112048740,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33571,6 +33571,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 122133,
             "range": "± 3257",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jeansolpatre@pm.me",
+            "name": "jean-sol-patre",
+            "username": "jean-sol-patre"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "133649282efcca5f81f2a7c145b10762a8873fac",
+          "message": "Fix hash bomb by validating unmerged_leaves before computing the tree and parent hashes. This prevents an attacker sending junk unmerged_leaves from forcing a receiver to make too many computation. (#434)\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>",
+          "timestamp": "2026-12-24T12:30:20+01:00",
+          "tree_id": "d491cfe30c801f888acb1d9c6bb3d5d70ae1584f",
+          "url": "https://github.com/awslabs/mls-rs/commit/133649282efcca5f81f2a7c145b10762a8873fac"
+        },
+        "date": 1798112047550,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 385505,
+            "range": "± 7664",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 392658,
+            "range": "± 7148",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 448300,
+            "range": "± 12904",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 1028230,
+            "range": "± 29036",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 6636801,
+            "range": "± 30643",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 2124372,
+            "range": "± 20548",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 5744210,
+            "range": "± 82075",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 10687998,
+            "range": "± 1016475",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 646511,
+            "range": "± 5226",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 745952,
+            "range": "± 5529",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 858384,
+            "range": "± 13420",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 22227,
+            "range": "± 374",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 78303,
+            "range": "± 719",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 152996,
+            "range": "± 1877",
             "unit": "ns/iter"
           }
         ]
