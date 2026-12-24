@@ -291,7 +291,9 @@ async fn tree_hash<P: CipherSuiteProvider>(
     let mut node_queue = VecDeque::with_capacity(leaves_to_update.len());
 
     for l in leaves_to_update.iter().filter(|l| ***l < num_leaves) {
-        let leaf = (!filtered_leaves.contains(l))
+        let leaf = filtered_leaves
+            .binary_search(l)
+            .is_err()
             .then_some(nodes.borrow_as_leaf(*l).ok())
             .flatten();
 
@@ -354,7 +356,7 @@ async fn hash_for_parent<P: CipherSuiteProvider>(
     if let Some(ref mut parent_node) = parent_node {
         parent_node
             .unmerged_leaves
-            .retain(|unmerged_index| !filtered.contains(unmerged_index));
+            .retain(|unmerged_index| filtered.binary_search(unmerged_index).is_err());
     }
 
     let input = TreeHashInput::Parent(ParentNodeTreeHashInput {

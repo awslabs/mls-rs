@@ -64,6 +64,9 @@ impl<'a, C: IdentityProvider, CSP: CipherSuiteProvider> TreeValidator<'a, C, CSP
         tree: &mut TreeKemPublic,
         maybe_time: Option<MlsTime>,
     ) -> Result<(), MlsError> {
+        // Sanity check first to prevent costly tree hashes later.
+        validate_unmerged(tree)?;
+
         self.validate_tree_hash(tree).await?;
 
         tree.validate_parent_hashes(self.cipher_suite_provider)
@@ -71,7 +74,8 @@ impl<'a, C: IdentityProvider, CSP: CipherSuiteProvider> TreeValidator<'a, C, CSP
 
         self.validate_no_trailing_blanks(tree)?;
         self.validate_leaves(tree, maybe_time).await?;
-        validate_unmerged(tree)
+
+        Ok(())
     }
 
     fn validate_no_trailing_blanks(&self, tree: &TreeKemPublic) -> Result<(), MlsError> {
@@ -117,34 +121,47 @@ impl<'a, C: IdentityProvider, CSP: CipherSuiteProvider> TreeValidator<'a, C, CSP
 }
 
 fn validate_unmerged(tree: &TreeKemPublic) -> Result<(), MlsError> {
-    // The entries in the unmerged_leaves vector MUST be sorted in increasing order.
-    tree.nodes
-        .iter()
-        .flatten()
-        .all(|n| match n {
-            Node::Leaf(_) => true,
-            Node::Parent(p) => p.unmerged_leaves.is_sorted(),
-        })
-        .then_some(())
-        .ok_or(MlsError::ParentHashMismatch)?;
+    let mut unmerged_sets = Vec::with_capacity(tree.nodes.len());
 
-    let unmerged_sets = tree.nodes.iter().map(|n| {
-        #[cfg(feature = "std")]
-        if let Some(Node::Parent(p)) = n {
-            HashSet::from_iter(p.unmerged_leaves.iter())
-        } else {
-            HashSet::new()
+    for (node_index, node) in tree.nodes.iter().enumerate() {
+        match node {
+            Some(Node::Parent(p)) => {
+                // Cannot exceed the maximum number of leaves in its subtree.
+                let breadth = 1usize << node_index.trailing_ones();
+                if p.unmerged_leaves.len() > breadth {
+                    return Err(MlsError::UnmergedLeavesMismatch);
+                }
+
+                // The entries MUST be strictly increasing, hence sorted and unique.
+                if !p.unmerged_leaves.windows(2).all(|w| w[0] < w[1]) {
+                    return Err(MlsError::ParentHashMismatch);
+                }
+
+                // They must be contained within the leaves of the node's subtree.
+                let tree_math::SubTree { left, right } =
+                    tree_math::subtree(node_index as NodeIndex);
+
+                if p.unmerged_leaves.first().is_some_and(|l| *l < left)
+                    || p.unmerged_leaves.last().is_some_and(|l| *l >= right)
+                {
+                    return Err(MlsError::UnmergedLeavesMismatch);
+                }
+
+                #[cfg(feature = "std")]
+                unmerged_sets.push(HashSet::from_iter(p.unmerged_leaves.iter()));
+
+                #[cfg(not(feature = "std"))]
+                unmerged_sets.push(p.unmerged_leaves.iter().collect());
+            }
+            _ => {
+                #[cfg(feature = "std")]
+                unmerged_sets.push(HashSet::new());
+
+                #[cfg(not(feature = "std"))]
+                unmerged_sets.push(vec![]);
+            }
         }
-
-        #[cfg(not(feature = "std"))]
-        if let Some(Node::Parent(p)) = n {
-            p.unmerged_leaves.iter().collect()
-        } else {
-            vec![]
-        }
-    });
-
-    let mut unmerged_sets = unmerged_sets.collect::<Vec<_>>();
+    }
 
     // For each leaf L, we search for the longest prefix P[1], P[2], ..., P[k] of the direct path of L
     // such that for each i=1..k, either L is in the unmerged leaves of P[i], or P[i] is blank. We will
@@ -162,7 +179,8 @@ fn validate_unmerged(tree: &TreeKemPublic) -> Result<(), MlsError> {
 
             let parent_node = tree.nodes.borrow_as_parent(ps.parent)?;
 
-            if parent_node.unmerged_leaves.contains(&index) {
+            // Validated above to be strictly increasing
+            if parent_node.unmerged_leaves.binary_search(&index).is_ok() {
                 unmerged_sets[ps.parent as usize].retain(|i| **i != index);
 
                 n = ps.parent;
@@ -356,6 +374,36 @@ mod tests {
     }
 
     #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn unmerged_leaves_validated_before_tree_hash() {
+        let cipher_suite_provider = test_cipher_suite_provider(TEST_CIPHER_SUITE);
+
+        let mut test_tree = get_valid_tree(TEST_CIPHER_SUITE).await;
+
+        // Node 1 covers only leaves 0 and 1
+        test_tree
+            .nodes
+            .borrow_as_parent_mut(1)
+            .unwrap()
+            .unmerged_leaves = vec![
+            LeafIndex::unchecked(0),
+            LeafIndex::unchecked(1),
+            LeafIndex::unchecked(2),
+        ];
+
+        // A tree hash that can never match: the unmerged leaves must be rejected before
+        // computing the tree hash, otherwise this would fail with `TreeHashMismatch`.
+        let mut context = get_test_group_context(1, TEST_CIPHER_SUITE).await;
+        context.tree_hash = vec![];
+
+        let validator =
+            TreeValidator::new(&cipher_suite_provider, &context, &BasicIdentityProvider);
+
+        let res = validator.validate(&mut test_tree, None).await;
+
+        assert_matches!(res, Err(MlsError::UnmergedLeavesMismatch));
+    }
+
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
     async fn verify_unmerged_with_correct_tree() {
         let tree = get_test_tree_fig_12(TEST_CIPHER_SUITE).await;
         validate_unmerged(&tree).unwrap();
@@ -407,6 +455,38 @@ mod tests {
         // Set unsorted unmerged leaves
         tree.nodes.borrow_as_parent_mut(3).unwrap().unmerged_leaves =
             vec![LeafIndex::unchecked(3), LeafIndex::unchecked(1)];
+
+        assert_matches!(validate_unmerged(&tree), Err(MlsError::ParentHashMismatch));
+    }
+
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn verify_unmerged_leaves_length_sorted_and_unique() {
+        let leaves = |l: &[u32]| {
+            l.iter()
+                .copied()
+                .map(LeafIndex::unchecked)
+                .collect::<Vec<_>>()
+        };
+
+        // Length: node 1 covers only leaves 0 and 1, so it cannot have 3 unmerged leaves. The
+        // length is checked first: the duplicate alone would fail with `ParentHashMismatch`.
+        let mut tree = get_test_tree_fig_12(TEST_CIPHER_SUITE).await;
+        tree.nodes.borrow_as_parent_mut(1).unwrap().unmerged_leaves = leaves(&[0, 0, 1]);
+
+        assert_matches!(
+            validate_unmerged(&tree),
+            Err(MlsError::UnmergedLeavesMismatch)
+        );
+
+        // Sorted: node 3 covers leaves 0 to 3
+        let mut tree = get_test_tree_fig_12(TEST_CIPHER_SUITE).await;
+        tree.nodes.borrow_as_parent_mut(3).unwrap().unmerged_leaves = leaves(&[1, 0]);
+
+        assert_matches!(validate_unmerged(&tree), Err(MlsError::ParentHashMismatch));
+
+        // Unique: sorted but not strictly increasing
+        let mut tree = get_test_tree_fig_12(TEST_CIPHER_SUITE).await;
+        tree.nodes.borrow_as_parent_mut(3).unwrap().unmerged_leaves = leaves(&[1, 1]);
 
         assert_matches!(validate_unmerged(&tree), Err(MlsError::ParentHashMismatch));
     }
