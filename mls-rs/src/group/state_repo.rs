@@ -232,6 +232,8 @@ where
                 .delete(key_package_ref)
                 .await
                 .map_err(|e| MlsError::KeyPackageRepoError(e.into_any_error()))?;
+            // In case the repository is reused afterward from memory it won't try again to delete a KeyPackage that is long gone.
+            self.pending_key_package_removal = None;
         }
 
         self.pending_commit.inserts.clear();
@@ -252,7 +254,9 @@ where
 #[cfg(test)]
 mod tests {
     use alloc::vec;
+    use core::convert::Infallible;
     use mls_rs_codec::MlsEncode;
+    use mls_rs_core::key_package::{KeyPackageData, KeyPackageStorage};
 
     use crate::{
         client::test_utils::{TEST_CIPHER_SUITE, TEST_PROTOCOL_VERSION},
@@ -585,5 +589,74 @@ mod tests {
         repo.write_to_storage(test_snapshot(4).await).await.unwrap();
 
         assert!(repo.key_package_repo.get(&key_package.reference).is_none());
+    }
+
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn key_package_is_only_deleted_once() {
+        #[derive(Clone, Debug, Default)]
+        struct PanicOnRepeatedDelete {
+            inner: InMemoryKeyPackageStorage,
+        }
+
+        #[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
+        #[cfg_attr(mls_build_async, maybe_async::must_be_async)]
+        impl KeyPackageStorage for PanicOnRepeatedDelete {
+            type Error = Infallible;
+
+            async fn delete(&mut self, id: &[u8]) -> Result<(), Self::Error> {
+                if self.inner.get(id).is_none() {
+                    panic!("key package deletion attempted twice");
+                }
+
+                self.inner.delete(id);
+                Ok(())
+            }
+
+            async fn insert(
+                &mut self,
+                id: Vec<u8>,
+                pkg: KeyPackageData,
+            ) -> Result<(), Self::Error> {
+                self.inner.insert(id, pkg);
+                Ok(())
+            }
+
+            async fn get(&self, id: &[u8]) -> Result<Option<KeyPackageData>, Self::Error> {
+                Ok(self.inner.get(id))
+            }
+        }
+
+        let key_package_repo = PanicOnRepeatedDelete::default();
+
+        let key_package = test_member(TEST_PROTOCOL_VERSION, TEST_CIPHER_SUITE, b"member")
+            .await
+            .0;
+
+        let (id, data) = key_package.to_storage().unwrap();
+
+        key_package_repo.inner.insert(id, data);
+
+        let mut repo = GroupStateRepository::new(
+            TEST_GROUP.to_vec(),
+            InMemoryGroupStateStorage::new(),
+            key_package_repo,
+            Some(key_package.reference.clone()),
+        )
+        .unwrap();
+
+        repo.write_to_storage(test_snapshot(4).await).await.unwrap();
+
+        assert!(repo.pending_key_package_removal.is_none());
+
+        let stored_key_package = repo
+            .key_package_repo
+            .get(&key_package.reference)
+            .await
+            .unwrap();
+
+        assert!(stored_key_package.is_none());
+
+        // The second write must not attempt to delete the key package again.
+        repo.write_to_storage(test_snapshot(4).await).await.unwrap();
     }
 }
