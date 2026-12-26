@@ -1000,3 +1000,46 @@ async fn reinit_cannot_remove_clients() {
 
     assert_matches!(res, Err(MlsError::NotASubgroup));
 }
+
+#[cfg(feature = "psk")]
+#[maybe_async::test(not(mls_build_async), async(mls_build_async, futures_test))]
+async fn reinit_works_after_removing_a_middle_leaf() {
+    let mut groups = get_default_test_groups(3).await;
+    let cs = groups[0].cipher_suite();
+
+    // Removing leaf 1 leaves a blank leaf between the two remaining members,
+    // so the old tree is wider than the packed tree of the new group.
+    let commit = groups[0]
+        .commit_builder()
+        .remove_member(1)
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+
+    groups.remove(1);
+    all_process_message(&mut groups, &commit.commit_message, 0, true).await;
+
+    let commit = groups[0]
+        .commit_builder()
+        .reinit(None, ProtocolVersion::MLS_10, cs, Default::default())
+        .unwrap()
+        .build()
+        .await
+        .unwrap();
+
+    all_process_message(&mut groups, &commit.commit_message, 0, true).await;
+
+    let carol = groups.remove(1).get_reinit_client(None, None).unwrap();
+    let alice = groups.remove(0).get_reinit_client(None, None).unwrap();
+
+    let kp = carol.generate_key_package(None).await.unwrap();
+    let (alice_group, welcome) = alice
+        .commit(vec![kp], Default::default(), None)
+        .await
+        .unwrap();
+    let (carol_group, _) = carol.join(&welcome[0], None, None).await.unwrap();
+
+    assert_eq!(alice_group.roster().members_iter().count(), 2);
+    assert_eq!(carol_group.roster().members_iter().count(), 2);
+}

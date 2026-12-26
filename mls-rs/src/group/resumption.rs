@@ -344,8 +344,13 @@ async fn check_that_subgroup_is_a_subset<C: ClientConfig>(
     new_group: &Group<C>,
     typ: GroupCreationType,
 ) -> Result<(), MlsError> {
+    // A reinitialized group must have exactly the old group's members
+    // (RFC 9420, Section 11.2). Compare member counts, not tree sizes: the
+    // old tree may contain blank leaves left by removals, while the new
+    // group's tree is packed. Together with the subset check below, equal
+    // counts mean equal membership.
     if matches!(typ, GroupCreationType::Reinit)
-        && old_roster.public_tree.len() != new_group.roster().public_tree.len()
+        && old_roster.members_iter().count() != new_group.roster().members_iter().count()
     {
         return Err(MlsError::NotASubgroup);
     }
