@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798112048740,
+  "lastUpdate": 1798312734546,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33679,6 +33679,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 152996,
             "range": "± 1877",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jeansolpatre@pm.me",
+            "name": "jean-sol-patre",
+            "username": "jean-sol-patre"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "20c529bfedb75f8b7b46313a1cd4ab2ad46cd438",
+          "message": "fix tests (#435)\n\nSigned-off-by: jean-sol-patre <jeansolpatre@pm.me>",
+          "timestamp": "2026-12-26T20:14:50+01:00",
+          "tree_id": "3c4904a01f269be7a4e0d272670d9affeb0bfc47",
+          "url": "https://github.com/awslabs/mls-rs/commit/20c529bfedb75f8b7b46313a1cd4ab2ad46cd438"
+        },
+        "date": 1798312733106,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 388246,
+            "range": "± 6409",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 394208,
+            "range": "± 6128",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 448938,
+            "range": "± 17862",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 1026563,
+            "range": "± 18753",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 6596462,
+            "range": "± 60935",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 2115172,
+            "range": "± 16259",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 5733637,
+            "range": "± 82871",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 10562799,
+            "range": "± 100253",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 645709,
+            "range": "± 4586",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 743878,
+            "range": "± 6212",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 853146,
+            "range": "± 6937",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 22007,
+            "range": "± 290",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 77825,
+            "range": "± 1256",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 150965,
+            "range": "± 1257",
             "unit": "ns/iter"
           }
         ]
