@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798312734546,
+  "lastUpdate": 1798448690107,
   "repoUrl": "https://github.com/awslabs/mls-rs",
   "entries": {
     "Benchmark": [
@@ -33787,6 +33787,114 @@ window.BENCHMARK_DATA = {
             "name": "group_serialize/CipherSuite(1)/2",
             "value": 150965,
             "range": "± 1257",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "171875562+petertoday@users.noreply.github.com",
+            "name": "Peter",
+            "username": "petertoday"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "952f98d08c34398dcf4c19762b94ad88fb7c4d2f",
+          "message": "fix: compare member counts in the ReInit subgroup check (#424)\n\ncheck_that_subgroup_is_a_subset compared public_tree.len() of the old\nand the new group for a ReInit. That is the length of the trimmed node\nvector, so it counts blank leaves. After a Remove of any leaf that has an\noccupied leaf to its right, the old tree keeps a blank leaf there, while\nthe reinitialized group's tree is packed. The lengths then differ and\nReinitClient::commit returns NotASubgroup although the membership is the\nsame, so a ReInit cannot complete after such a removal.\n\nCompare the number of members instead. Together with the existing check\nthat the new identities are a subset of the old ones, equal counts mean\nequal membership, which is what RFC 9420 requires of a ReInit. A ReInit\nthat adds or drops a member is still refused.\n\nAdd a regression test that removes a middle leaf of a three-member group\nand then reinitializes it.\n\nCo-authored-by: Claude Opus 5.5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-28T10:00:53+01:00",
+          "tree_id": "1c4cbdaaa1c4d3cb133dbd758a614069357e67a0",
+          "url": "https://github.com/awslabs/mls-rs/commit/952f98d08c34398dcf4c19762b94ad88fb7c4d2f"
+        },
+        "date": 1798448688376,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "group_application/CipherSuite(1)/100",
+            "value": 385168,
+            "range": "± 2227",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000",
+            "value": 393155,
+            "range": "± 5216",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/10000",
+            "value": 447989,
+            "range": "± 13452",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/100000",
+            "value": 1023140,
+            "range": "± 12593",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_application/CipherSuite(1)/1000000",
+            "value": 6633630,
+            "range": "± 65124",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/0",
+            "value": 2110653,
+            "range": "± 20124",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/1",
+            "value": 5729899,
+            "range": "± 72035",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_commit/CipherSuite(1)/2",
+            "value": 10612012,
+            "range": "± 141407",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/0",
+            "value": 642218,
+            "range": "± 4424",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/1",
+            "value": 742743,
+            "range": "± 4660",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_receive_commit/CipherSuite(1)/2",
+            "value": 854065,
+            "range": "± 5644",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/0",
+            "value": 22123,
+            "range": "± 312",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/1",
+            "value": 78308,
+            "range": "± 1479",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "group_serialize/CipherSuite(1)/2",
+            "value": 152858,
+            "range": "± 7111",
             "unit": "ns/iter"
           }
         ]
