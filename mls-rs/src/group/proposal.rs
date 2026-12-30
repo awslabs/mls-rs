@@ -513,6 +513,10 @@ impl MlsDecode for Proposal {
             ProposalType::SELF_REMOVE => {
                 Proposal::SelfRemove(SelfRemoveProposal::mls_decode(reader)?)
             }
+            // Encoding refuses these values for custom proposals, so decoding
+            // them as custom would yield a proposal that cannot be serialized.
+            #[cfg(feature = "custom_proposal")]
+            custom if custom.raw_value() <= 7 => return Err(mls_rs_codec::Error::Custom(2)),
             #[cfg(feature = "custom_proposal")]
             custom => Proposal::Custom(CustomProposal {
                 proposal_type: custom,
@@ -727,5 +731,20 @@ impl From<Proposal> for ProposalOrRef {
 impl From<ProposalRef> for ProposalOrRef {
     fn from(r: ProposalRef) -> Self {
         Self::Reference(r)
+    }
+}
+
+#[cfg(all(test, feature = "custom_proposal"))]
+mod decode_tests {
+    use super::Proposal;
+    use mls_rs_codec::MlsDecode;
+
+    #[cfg(target_arch = "wasm32")]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    #[test]
+    fn reserved_proposal_type_is_rejected() {
+        // Type 0x0000 followed by an empty body.
+        assert!(Proposal::mls_decode(&mut &[0u8, 0, 0][..]).is_err());
     }
 }
