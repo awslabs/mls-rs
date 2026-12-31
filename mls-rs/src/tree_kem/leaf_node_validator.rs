@@ -206,6 +206,11 @@ impl<'a, C: IdentityProvider, CP: CipherSuiteProvider> LeafNodeValidator<'a, C, 
             )
             .await?;
 
+        // Verify that the public key is a valid format for this cipher suite
+        self.cipher_suite_provider
+            .kem_public_key_validate(&leaf_node.public_key)
+            .map_err(|_| MlsError::InvalidLeafNodePublicKey)?;
+
         // If required capabilities are specified, verify the leaf node meets the requirements
         self.validate_required_capabilities(leaf_node)?;
 
@@ -496,6 +501,54 @@ mod tests {
                 .await;
 
             assert_matches!(res, Err(MlsError::InvalidSignature));
+        }
+    }
+
+    // WebCrypto provider accepts any public key
+    #[cfg(not(target_arch = "wasm32"))]
+    #[maybe_async::test(not(mls_build_async), async(mls_build_async, crate::futures_test))]
+    async fn test_invalid_public_key() {
+        let group_id = b"group_id";
+
+        for cipher_suite in TestCryptoProvider::all_supported_cipher_suites() {
+            let cipher_suite_provider = test_cipher_suite_provider(cipher_suite);
+
+            let (signing_identity, secret) = get_test_signing_identity(cipher_suite, b"foo").await;
+
+            let (mut leaf_node, _) =
+                get_test_node(cipher_suite, signing_identity, &secret, None, None).await;
+
+            let truncated_key = leaf_node.public_key[1..].to_vec();
+            leaf_node.public_key = truncated_key.into();
+
+            let test_validator =
+                LeafNodeValidator::new_for_test(&cipher_suite_provider, &BasicIdentityProvider);
+
+            for (leaf_node_source, context) in [
+                (
+                    leaf_node.leaf_node_source.clone(),
+                    ValidationContext::Add(None),
+                ),
+                (
+                    LeafNodeSource::Update,
+                    ValidationContext::Update((group_id, 0, None)),
+                ),
+                (
+                    LeafNodeSource::Commit(hex!("f00d").into()),
+                    ValidationContext::Commit((group_id, 0, None)),
+                ),
+            ] {
+                leaf_node.leaf_node_source = leaf_node_source;
+
+                leaf_node
+                    .sign(&cipher_suite_provider, &secret, &context.signing_context())
+                    .await
+                    .unwrap();
+
+                let res = test_validator.check_if_valid(&leaf_node, context).await;
+
+                assert_matches!(res, Err(MlsError::InvalidLeafNodePublicKey));
+            }
         }
     }
 
