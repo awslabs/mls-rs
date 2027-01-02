@@ -247,6 +247,11 @@ pub enum MlsError {
     InvalidInitKey,
     #[cfg_attr(
         feature = "std",
+        error("leaf node public key is not valid for cipher suite")
+    )]
+    InvalidLeafNodePublicKey,
+    #[cfg_attr(
+        feature = "std",
         error("init key can not be equal to leaf node public key")
     )]
     InitLeafKeyEquality,

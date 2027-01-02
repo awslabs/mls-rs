@@ -2606,8 +2606,9 @@ mod tests {
 
     use super::{
         test_utils::{
-            get_test_25519_key, get_test_groups_with_features, group_extensions, process_commit,
-            test_group, test_group_custom, test_n_member_group, TestGroup, TEST_GROUP,
+            get_test_25519_key, get_test_groups_with_features, get_test_p256_key, group_extensions,
+            process_commit, test_group, test_group_custom, test_n_member_group, TestGroup,
+            TEST_GROUP,
         },
         *,
     };
@@ -4998,7 +4999,7 @@ mod tests {
 
         // Group 0 starts using fixed key
         groups[0].commit_modifiers.modify_leaf = |leaf, sk| {
-            leaf.public_key = get_test_25519_key(1u8);
+            leaf.public_key = get_test_p256_key();
             Some(sk.clone())
         };
 
@@ -5530,12 +5531,12 @@ mod tests {
         let mut groups = test_n_member_group(TEST_PROTOCOL_VERSION, TEST_CIPHER_SUITE, 10).await;
 
         groups[0].commit_modifiers.modify_tree = |tree: &mut TreeKemPublic| {
-            tree.update_node(get_test_25519_key(1u8), 1).unwrap();
-            tree.update_node(get_test_25519_key(1u8), 3).unwrap();
+            tree.update_node(get_test_p256_key(), 1).unwrap();
+            tree.update_node(get_test_p256_key(), 3).unwrap();
         };
 
         groups[0].commit_modifiers.modify_leaf = |leaf, sk| {
-            leaf.public_key = get_test_25519_key(1u8);
+            leaf.public_key = get_test_p256_key();
             Some(sk.clone())
         };
 

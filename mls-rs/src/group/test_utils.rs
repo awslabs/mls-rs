@@ -349,6 +349,11 @@ pub(crate) fn get_test_25519_key(key_byte: u8) -> HpkePublicKey {
     vec![key_byte; 32].into()
 }
 
+// Base point of the curve, uncompressed
+pub(crate) fn get_test_p256_key() -> HpkePublicKey {
+    hex!("046b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c2964fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5").into()
+}
+
 #[cfg_attr(not(mls_build_async), maybe_async::must_be_sync)]
 pub(crate) async fn get_test_groups_with_features(
     n: usize,
